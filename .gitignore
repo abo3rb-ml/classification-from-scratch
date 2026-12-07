@@ -1,0 +1,14 @@
+# Data
+data/
+*.csv
+*.parquet
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
