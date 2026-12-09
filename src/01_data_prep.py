@@ -1,37 +1,45 @@
+"""Step 1: Load the Breast Cancer dataset, split it (stratified) and scale it."""
 import numpy as np
 from sklearn.datasets import load_breast_cancer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-import os
 
-# 1. Load the dataset
-print("Loading Breast Cancer dataset...")
-data = load_breast_cancer()
-X = data.data
-y = data.target
+from utils import DATA_DIR, RANDOM_STATE
 
-print(f"Original data shape: {X.shape}")
-print(f"Classes: {data.target_names}") # 0 = Malignant, 1 = Benign
 
-# 2. Split into Train and Test sets (80% Train, 20% Test)
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
-# Note: stratify=y ensures the same proportion of classes in train and test
+def main():
+    print("Loading Breast Cancer dataset...")
+    data = load_breast_cancer()
+    X, y = data.data, data.target
+    print(f"Original data shape: {X.shape}")
+    print(f"Classes: {[str(c) for c in data.target_names]}  (0 = malignant, 1 = benign)")
 
-print(f"\nTrain set: {X_train.shape}, Test set: {X_test.shape}")
+    # stratify=y keeps the same class proportions in train and test
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=RANDOM_STATE, stratify=y
+    )
+    print(f"\nTrain set: {X_train.shape}, Test set: {X_test.shape}")
 
-# 3. Scale the features
-# We scale for Logistic Regression (Gradient Descent needs it)
-# We will still use the scaled data for Decision Tree, it doesn't hurt.
-scaler = StandardScaler()
-X_train_scaled = scaler.fit_transform(X_train)
-X_test_scaled = scaler.transform(X_test)
+    # Fit the scaler on the training set ONLY, to avoid leaking test statistics.
+    # Gradient descent needs scaled features; trees are scale-invariant, so
+    # using the scaled data for them is harmless (thresholds are in z-score units).
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
 
-# 4. Save the processed data
-os.makedirs('data/processed', exist_ok=True)
-np.save('data/processed/X_train.npy', X_train_scaled)
-np.save('data/processed/y_train.npy', y_train)
-np.save('data/processed/X_test.npy', X_test_scaled)
-np.save('data/processed/y_test.npy', y_test)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(DATA_DIR / "X_train.npy", X_train_scaled)
+    np.save(DATA_DIR / "X_test.npy", X_test_scaled)
+    np.save(DATA_DIR / "y_train.npy", y_train)
+    np.save(DATA_DIR / "y_test.npy", y_test)
 
-print("\nData preparation complete. Saved to data/processed/")
-print(f"Class balance in Train: Benign={np.sum(y_train==1)}, Malignant={np.sum(y_train==0)}")
+    print(f"\nData preparation complete. Saved to {DATA_DIR}")
+    for name, labels in (("Train", y_train), ("Test", y_test)):
+        print(
+            f"Class balance in {name}: benign={np.sum(labels == 1)}, "
+            f"malignant={np.sum(labels == 0)}"
+        )
+
+
+if __name__ == "__main__":
+    main()

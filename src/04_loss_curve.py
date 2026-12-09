@@ -1,52 +1,55 @@
-import numpy as np
-import matplotlib.pyplot as plt
-import os
+"""Step 4: Plot the Logistic Regression training loss for several learning rates.
 
-# 1. Load data
-X_train = np.load('data/processed/X_train.npy')
-y_train = np.load('data/processed/y_train.npy')
+Usage:
+    python src/04_loss_curve.py          # save the figure only
+    python src/04_loss_curve.py --show   # also open an interactive window
+"""
+import argparse
 
-# 2. Add Bias term
-X_train_b = np.c_[np.ones((X_train.shape[0], 1)), X_train]
+import matplotlib
 
-def sigmoid(z):
-    z = np.clip(z, -500, 500)
-    return 1 / (1 + np.exp(-z))
+from models import LogisticRegressionScratch
+from utils import REPORTS_DIR, load_processed
 
-def logistic_regression_gd(X, y, learning_rate=0.1, n_iterations=1000):
-    m, n = X.shape
-    theta = np.zeros(n)
-    loss_history = []
-    
-    for i in range(n_iterations):
-        z = X.dot(theta)
-        y_pred_prob = sigmoid(z)
-        
-        epsilon = 1e-15
-        y_pred_prob = np.clip(y_pred_prob, epsilon, 1 - epsilon)
-        loss = - (1/m) * np.sum(y * np.log(y_pred_prob) + (1 - y) * np.log(1 - y_pred_prob))
-        loss_history.append(loss)
-        
-        gradient = (1 / m) * X.T.dot(y_pred_prob - y)
-        theta = theta - learning_rate * gradient
-        
-    return loss_history
+LEARNING_RATES = [(0.01, "tab:orange"), (0.1, "purple"), (0.5, "tab:green")]
+N_ITERATIONS = 1000
 
-# Run and track loss
-print("Tracking loss for Logistic Regression...")
-loss_history = logistic_regression_gd(X_train_b, y_train, learning_rate=0.1, n_iterations=1000)
 
-# Plot
-os.makedirs('reports', exist_ok=True)
-plt.figure(figsize=(10, 6))
-plt.plot(loss_history, color='purple', linewidth=2)
-plt.title('Logistic Regression: Cross-Entropy Loss over Iterations', fontsize=14)
-plt.xlabel('Iterations', fontsize=12)
-plt.ylabel('Loss (Cross-Entropy)', fontsize=12)
-plt.grid(True, alpha=0.3)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--show", action="store_true", help="display the plot window")
+    args = parser.parse_args()
 
-plt.tight_layout()
-plt.savefig('reports/logistic_loss_curve.png')
-plt.show()
+    if not args.show:
+        matplotlib.use("Agg")  # headless backend: never blocks, works without a display
+    import matplotlib.pyplot as plt
 
-print("Loss curve saved to reports/logistic_loss_curve.png")
+    X_train, _, y_train, _ = load_processed()
+
+    print("Tracking loss for Logistic Regression...")
+    fig, ax = plt.subplots(figsize=(10, 6))
+    for lr, color in LEARNING_RATES:
+        model = LogisticRegressionScratch(learning_rate=lr, n_iterations=N_ITERATIONS)
+        model.fit(X_train, y_train)
+        final = model.loss_history_[-1]
+        print(f"  lr={lr:<5} final loss = {final:.4f}")
+        ax.plot(model.loss_history_, color=color, linewidth=2, label=f"lr = {lr} (final {final:.4f})")
+
+    ax.set_title("Logistic Regression: Cross-Entropy Loss over Iterations", fontsize=14)
+    ax.set_xlabel("Iteration", fontsize=12)
+    ax.set_ylabel("Loss (Cross-Entropy)", fontsize=12)
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    out = REPORTS_DIR / "logistic_loss_curve.png"
+    fig.savefig(out, dpi=150)
+    print(f"Loss curve saved to {out}")
+
+    if args.show:
+        plt.show()
+
+
+if __name__ == "__main__":
+    main()
